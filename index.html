@@ -247,7 +247,7 @@ const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const bi=(en,ko)=>`<span class="bi">${en}<small>${ko}</small></span>`;
 
-/* ---------- chords and the song (chords only, from the class sheet: 2 chords a bar, strum ↓ ✕ ↓ ✕) ---------- */
+/* ---------- chords (from the class sheet, strum ↓ ✕ ↓ ✕) and the play-along melody ---------- */
 const OPEN=[67,60,64,69]; /* G4 C4 E4 A4, re-entrant tuning */
 const SNAME=['G','C','E','A'];
 const CH={
@@ -256,13 +256,34 @@ const CH={
   Am:{f:[2,0,0,0],dots:[[0,2,2]],col:'#ff9a1a'},
   F:{f:[2,0,1,0],dots:[[0,2,2],[2,1,1]],col:'#16b35a'}
 };
-const V2=[['C','C'],['G','C'],['Am','F'],['C','C'],['Am','F'],['C','C'],['C','G'],['C','C']];
+/* one 4/4 bar = 4 beat slots; '.' = no new chord on that beat (the sheet's "Am3 F4" = Am on beat 3, F on beat 4) */
+const BARS=s=>s.split('|').map(b=>b.trim().split(/\s+/).map(x=>x==='.'?null:x));
+const V2='C . C . | G . C . | Am . F . | C . Am F | C . C . | C . G . | C . C .';
+/* melody (music box), one 2/4 bar per group: digit = jianpu note in C (1=C), ' = octave up,
+   h q e s t = half, quarter, eighth, 16th, 32nd, "." = dotted, 0 = rest.
+   Transcribed from a public piano arrangement of the melody; no lyrics. */
+const MV2=`3'q 5'e 6'e | 3'q. 1'e | 2'e. 1's 2'e 3's 5's | 3'e 5's 6's 5'e 3'e | 2'e 2'e 2'e 2's 3's | 2'e 1'e 6e 5s 6s | 1'q. 3'e |
+  2'e 1'e 6e 5s 6s | 1'h | 1'h | 3'h | 5q. 6t 1't 5t 6t | 1'h | 1'h`;
 const SONG=[
-  {n:'Verse 1',k:'1절',bars:[['C','C'],['G','C'],['Am','F'],['C','C'],['C','G']]},
-  {n:'Verse 2',k:'2절',bars:V2},
-  {n:'Chorus',k:'후렴',bars:[['Am','Am'],['C','C'],['Am','Am'],['C','C'],['G','G'],['G','G']]},
-  {n:'Verse 3',k:'3절',bars:V2}
+  {n:'Verse 1',k:'1절',bars:BARS('C . C . | G . C . | Am . F . | C . C . | C . G .'),
+   mel:`3'q 5'e. 6's | 3'q. 1'e | 2'e. 1's 2'e 3's 5's | 3'h | 2'e 2'e 2'e 2's 3's | 2'e 1'e 6e 5s 6s | 1'q. 2'e |
+     1'e. 2's 3's 2's 3's 5's | 2'e 4s 5s 6e 1'e | 7e. 2's 6's 5's 3's 2's`},
+  {n:'Verse 2',k:'2절',bars:BARS(V2),mel:MV2},
+  {n:'Chorus',k:'후렴',bars:BARS('Am . Am . | C . C . | Am . Am . | C . C . | G . G . | G . G .'),
+   mel:`6e 1'e 6e 1'e | 6e 1'e 6e 5e | 3'e 5's 6's 5'e 6'e | 1''s 1''e 6's 5'e 6'e | 6e 1'e 6e 1'e | 6e 6s 1's 6e 5e |
+     3'h | 3'q 0e 5's 6's | 5'q 0e 5's 6's | 5'q 0e 5's 6's | 5'e 5's 6's 5'e 5's 6's | 5'h`},
+  {n:'Verse 3',k:'3절',bars:BARS(V2),
+   mel:`3'q 5'e. 6's | 3'q. 1'e | 2'e. 1's 2'e 3's 5's | 3'h | 2'e 2'e 2'e 2's 3's | 2'e 1'e 6e 5s 6s | 1'q. 3'e |
+     2'e 1'e 6s 5e. | 1'h | 1'q. 6t 7t 1't 2't | 3'h | 5q 6e 5s 6s | 1'e 5's 6's 5'q | 1'h`}
 ];
+const DEG=[0,0,2,4,5,7,9,11],DUR={h:2,q:1,e:.5,s:.25,t:.125};
+/* returns [[beat, midi, beats], ...]; middle-octave 1 = C5, so the tune sits above the strings' range */
+function parseMel(src){const out=[];let t=0;
+  for(const tok of src.split(/[\s|]+/)){if(!tok)continue;const m=tok.match(/^([0-7])([',]*)([hqest])(\.?)$/);if(!m)continue;
+    const d=DUR[m[3]]*(m[4]?1.5:1),oc=(m[2].split("'").length-1)-(m[2].split(',').length-1);
+    if(m[1]!=='0')out.push([t,72+DEG[+m[1]]+12*oc,d]);t+=d;}
+  return {notes:out,len:t};}
+for(const s of SONG){s.m=parseMel(s.mel);if(Math.abs(s.m.len-s.bars.length*4)>1e-6)console.warn('melody length',s.n,s.m.len,s.bars.length*4);}
 const PARTS=[{id:'v1',n:'Verse 1',k:'1절',sec:[0]},{id:'v2',n:'Verse 2',k:'2절',sec:[1]},{id:'ch',n:'Chorus',k:'후렴',sec:[2]},{id:'v3',n:'Verse 3',k:'3절',sec:[3]},{id:'all',n:'Whole song',k:'노래 전체',sec:[0,1,2,3]}];
 const SPEEDS=[{bpm:50,ic:'1f422',n:'Turtle',k:'거북이 (아주 느리게)'},{bpm:65,ic:'1f41b',n:'Caterpillar',k:'애벌레 (느리게)'},{bpm:80,ic:'1f407',n:'Bunny',k:'토끼 (보통)'},{bpm:100,ic:'1f406',n:'Leopard',k:'표범 (빠르게)'}];
 const MODES={wait:{n:'Wait mode',k:'기다림 모드',d:'The flower waits until you play the right chord.',dk:'맞는 코드를 칠 때까지 꽃이 기다려 줘요.'},
@@ -271,9 +292,10 @@ const MODES={wait:{n:'Wait mode',k:'기다림 모드',d:'The flower waits until 
 /* ---------- settings ---------- */
 const KEY='sweet-strum-v1';let mem={};
 function load(){try{const v=localStorage.getItem(KEY);return v?JSON.parse(v):{};}catch(e){return mem;}}
-const S=Object.assign({part:'v1',mode:'wait',bpm:50,check:'normal',sens:'normal',click:true,sfx:true,best:{},stars:{},tap:false},load());
+const S=Object.assign({part:'v1',mode:'wait',bpm:50,check:'normal',sens:'normal',click:true,sfx:true,music:'normal',best:{},stars:{},tap:false},load());
 function save(){mem=S;try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
 const CHECK={strict:{tol:0,min:.5,n:'Strict',k:'엄격'},normal:{tol:.06,min:.4,n:'Normal',k:'보통'},easy:{tol:.15,min:.3,n:'Easy',k:'쉽게'},off:{n:'Off',k:'박자만'}};
+const MUSV={off:{v:0,n:'Off',k:'끄기'},soft:{v:.13,n:'Soft',k:'작게'},normal:{v:.26,n:'Normal',k:'보통'}};
 const SENS={low:{k:5,min:.012,n:'Low',k2:'둔하게'},normal:{k:3.4,min:.006,n:'Normal',k2:'보통'},high:{k:2.4,min:.003,n:'High',k2:'예민하게'}};
 
 /* ---------- sounds (feedback stays above 2 kHz so the mic does not mistake it for strings) ---------- */
@@ -326,6 +348,31 @@ function playBuf(b,when,vol){
   const s=a.createBufferSource(),g=a.createGain();s.buffer=b;g.gain.value=vol==null?1:vol;s.connect(g);g.connect(a.destination);s.start(t);
   MIC.gate=Math.max(MIC.gate,t+b.duration*.85);
 }
+/* music-box melody: a sine "tine" with a soft 6 ms attack, a little 2nd harmonic and a short bright ping.
+   Every note is F5 or higher, so the strum detector (160-500 Hz) does not hear it, and the chord
+   check skips the semitones the melody is sounding (MUS.log). */
+const MUS={out:null,log:[]};
+function boxBuf(m){
+  const a=ac();if(!a)return null;const key='b'+m;if(KSC[key])return KSC[key];
+  const sr=a.sampleRate,n=Math.floor(sr*1.5),out=new Float32Array(n),f=mf(m),w=2*Math.PI*f/sr,ta=Math.floor(.006*sr),tr=Math.floor(.06*sr);
+  for(let i=0;i<n;i++){const t=i/sr;let e=i<ta?Math.pow(Math.sin(Math.PI/2*i/ta),2):1;if(i>n-tr)e*=(n-i)/tr;
+    out[i]=e*(Math.sin(w*i)*Math.exp(-t/.5)+.12*Math.sin(2*w*i)*Math.exp(-t/.18)+.18*Math.sin(6.27*w*i)*Math.exp(-t/.05));}
+  let mx=0;for(const v of out)mx=Math.max(mx,Math.abs(v));for(let i=0;i<n;i++)out[i]/=mx||1;
+  const b=a.createBuffer(1,n,sr);b.getChannelData(0).set(out);return KSC[key]=b;
+}
+function musOut(){const a=ac();if(!a)return null;if(!MUS.out){MUS.out=a.createGain();MUS.out.connect(a.destination);}return MUS.out;}
+function playBox(m,when,vel){
+  const a=ac();const lv=(MUSV[S.music]||MUSV.normal).v;if(!a||!lv)return;const t=Math.max(when||0,a.currentTime);
+  const s=a.createBufferSource(),g=a.createGain();s.buffer=boxBuf(m);g.gain.value=lv*(vel||1);s.connect(g);g.connect(musOut());s.start(t);
+  MUS.log.push({at:t,m});if(MUS.log.length>48)MUS.log.shift();
+}
+/* semitone bins the melody may be sounding in audio time t0..t1 (note and its octave) */
+function musMask(t0,t1){
+  let mk=null;
+  for(const x of MUS.log){if(x.at>t1||x.at+1.1<t0)continue;
+    for(const mm of [x.m,x.m+12]){const i=mm-B0;if(i>=0&&i<NB){if(!mk)mk=new Uint8Array(NB);mk[i]=1;}}}
+  return mk;
+}
 
 /* ---------- microphone: strum onsets + chord recognition ---------- */
 const MIC={on:false,err:'',gate:0,floor:.002,hist:[],last:-9,lvl:0,pend:null,handler:null,frame:0};
@@ -336,14 +383,14 @@ async function micStart(){
   const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
   if(a.state!=='running'){try{await a.resume();}catch(e){}}
   const src=a.createMediaStreamSource(st);
-  const big=a.createAnalyser();big.fftSize=8192;big.smoothingTimeConstant=0;
-  const hp=a.createBiquadFilter();hp.type='highpass';hp.frequency.value=160;
-  const lp1=a.createBiquadFilter();lp1.type='lowpass';lp1.frequency.value=1700;
-  const lp2=a.createBiquadFilter();lp2.type='lowpass';lp2.frequency.value=1700;
-  const on=a.createAnalyser();on.fftSize=1024;on.smoothingTimeConstant=0;
-  src.connect(big);src.connect(hp);hp.connect(lp1);lp1.connect(lp2);lp2.connect(on);
+  const inp=a.createGain();src.connect(inp);
+  const big=a.createAnalyser();big.fftSize=8192;big.smoothingTimeConstant=0;inp.connect(big);
+  /* strum detector listens to 160-500 Hz only: the strings' own notes live there, the melody (F5+) and beeps do not */
+  const hp=a.createBiquadFilter();hp.type='highpass';hp.frequency.value=160;inp.connect(hp);
+  let nd=hp;for(let i=0;i<8;i++){const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.value=500;nd.connect(lp);nd=lp;}
+  const on=a.createAnalyser();on.fftSize=1024;on.smoothingTimeConstant=0;nd.connect(on);
   const z=a.createGain();z.gain.value=0;on.connect(z);big.connect(z);z.connect(a.destination); /* keeps Safari pulling audio */
-  Object.assign(MIC,{on:true,err:'',stream:st,big,an:on,tb:new Float32Array(on.fftSize),fb:new Float32Array(big.frequencyBinCount),bt:new Float32Array(big.fftSize),floor:.002,hist:[]});
+  Object.assign(MIC,{on:true,err:'',stream:st,inp,big,an:on,tb:new Float32Array(on.fftSize),fb:new Float32Array(big.frequencyBinCount),bt:new Float32Array(big.fftSize),floor:.002,hist:[]});
   try{st.getAudioTracks()[0].addEventListener('ended',()=>{MIC.on=false;refreshChips();});}catch(e){}
   S.tap=false;save();
 }
@@ -370,14 +417,18 @@ function chordProfile(fr){
   for(let s=0;s<4;s++){const m=OPEN[s]+fr[s];
     for(let h=1;h<=8;h++){const mm=m+12*Math.log2(h),r=Math.floor(mm),d=mm-r,a=1/h;
       if(r>=B0&&r<B1)v[r-B0]+=a*(1-d);if(r+1>=B0&&r+1<B1)v[r+1-B0]+=a*d;}}
-  let mx=0;for(const x of v)mx=Math.max(mx,x);return centred(v.map(x=>Math.sqrt(x/mx)));
+  let mx=0;for(const x of v)mx=Math.max(mx,x);return v.map(x=>Math.sqrt(x/mx));
 }
-const TPL={};for(const k of Object.keys(CH))TPL[k]=chordProfile(CH[k].f);TPL.open=chordProfile([0,0,0,0]);
-function classify(v){
-  let mx=0;for(const x of v)mx=Math.max(mx,x);if(mx<=0)return null;
-  const c=centred(v.map(x=>Math.sqrt(x/mx))),s={};let best=null;
-  for(const k in TPL){let d=0;const t=TPL[k];for(let i=0;i<NB;i++)d+=c[i]*t[i];s[k]=d;if(best==null||d>s[best])best=k;}
-  return {best,s};
+const TPR={};for(const k of Object.keys(CH))TPR[k]=chordProfile(CH[k].f);TPR.open=chordProfile([0,0,0,0]);
+const TPL={};for(const k in TPR)TPL[k]=centred(TPR[k]);
+/* centre + normalise over the bins that are not masked (masked bins become 0) */
+function centredM(v,mk){let m=0,n=0;for(let i=0;i<v.length;i++)if(!mk[i]){m+=v[i];n++;}m/=n||1;
+  const o=new Float32Array(v.length);let s=0;for(let i=0;i<v.length;i++)if(!mk[i]){o[i]=v[i]-m;s+=o[i]*o[i];}s=Math.sqrt(s)||1;for(let i=0;i<v.length;i++)o[i]/=s;return o;}
+function classify(v,mk){
+  let mx=0;for(let i=0;i<NB;i++)if(!mk||!mk[i])mx=Math.max(mx,v[i]);if(mx<=0)return null;
+  const sq=v.map(x=>Math.sqrt(x/mx)),c=mk?centredM(sq,mk):centred(sq),s={};let best=null;
+  for(const k in TPR){let d=0;const t=mk?centredM(TPR[k],mk):TPL[k];for(let i=0;i<NB;i++)d+=c[i]*t[i];s[k]=d;if(best==null||d>s[best])best=k;}
+  return {best,s,masked:mk?mk.reduce((a,b)=>a+b,0):0};
 }
 /* ok / wrong / unclear for the chord we wanted */
 function judgeChord(target,res){
@@ -396,12 +447,13 @@ function micTick(){
   if(rms<MIC.floor)MIC.floor=MIC.floor*.8+rms*.2;else MIC.floor+=(rms-MIC.floor)*.003;
   MIC.floor=Math.max(MIC.floor,1e-4);
   MIC.hist.push([t,rms]);while(MIC.hist.length&&MIC.hist[0][0]<t-.13)MIC.hist.shift();
-  let mn=1;for(const h of MIC.hist)if(h[0]<t-.02)mn=Math.min(mn,h[1]);
+  let mn=1,mx=0;for(const h of MIC.hist){if(h[0]<t-.02)mn=Math.min(mn,h[1]);if(h[0]<t-.03&&h[0]>=t-.075)mx=Math.max(mx,h[1]);}
   const sv=SENS[S.sens]||SENS.normal;MIC.thr=Math.max(MIC.floor*sv.k,sv.min);
-  if(rms>MIC.thr&&rms>mn*1.6&&t-MIC.last>.24&&t>MIC.gate&&!MIC.pend){MIC.last=t;onOnset(t-.03);}
+  /* a strum jumps up within a few hundredths of a second; two strings in unison "beating" climb back slowly */
+  if(rms>MIC.thr&&rms>mn*1.6&&rms>mx*1.35&&t-MIC.last>.24&&t>MIC.gate&&!MIC.pend){MIC.last=t;onOnset(t-.03);}
   if(MIC.pend){const P=MIC.pend;
     if(!P.v1&&t>=P.t+.2)P.v1=grabVec();
-    if(P.v1&&t>=P.t+.28){const v=grabVec();for(let i=0;i<NB;i++)v[i]+=P.v1[i];MIC.pend=null;const r=classify(v);MIC.lastRes=r;if(P.cb)P.cb(r);}
+    if(P.v1&&t>=P.t+.28){const v=grabVec();for(let i=0;i<NB;i++)v[i]+=P.v1[i];MIC.pend=null;const r=classify(v,musMask(P.t-.05,P.t+.3));MIC.lastRes=r;if(P.cb)P.cb(r);}
   }
 }
 function onOnset(t){
@@ -495,11 +547,13 @@ function showSong(){
   const p=PARTS.map(p=>{const n=Math.max(S.stars[p.id+'-wait']||0,S.stars[p.id+'-beat']||0);
     return `<button class="opt ${S.part===p.id?'sel':''}" data-act="part" data-v="${p.id}">${p.n}<small>${p.k}</small><span class="st">${stars(n)}</span></button>`;}).join('');
   const m=Object.keys(MODES).map(k=>`<button class="opt ${S.mode===k?'sel':''}" data-act="mode" data-v="${k}">${MODES[k].n}<small>${MODES[k].k}</small></button>`).join('');
+  const mu=Object.keys(MUSV).map(k=>`<button class="opt ${S.music===k?'sel':''}" data-act="musv" data-v="${k}">${k==='off'?'🔇':'🎵'} ${MUSV[k].n}<small>${MUSV[k].k}</small></button>`).join('');
   const sp=SPEEDS.map(s=>`<button class="opt ${S.bpm===s.bpm?'sel':''}" data-act="bpm" data-v="${s.bpm}"><img src="img/${s.ic}.svg" alt="">${s.n}<small>${s.k}</small></button>`).join('');
   screen(`<div class="panel"><div class="h2">甜蜜蜜 · Tián Mì Mì<small>어디를 칠까요?</small></div>
     <div class="grp"><div class="lbl">Part<small>부분</small></div><div class="opts">${p}</div></div>
     <div class="grp"><div class="lbl">Mode<small>놀이 방법</small></div><div class="opts">${m}</div><div class="note">${MODES[S.mode].dk}</div></div>
     <div class="grp"><div class="lbl">Speed<small>빠르기</small></div><div class="opts">${sp}</div></div>
+    <div class="grp"><div class="lbl">Melody<small>멜로디 음악</small></div><div class="opts">${mu}</div></div>
     ${micChip()}
     <div class="row"><button class="btn" data-act="go" data-focus>${bi('Start! ▶','시작!')}</button><button class="btn blue" data-act="listen">${bi('Listen first 🎵','먼저 들어 보기')}</button></div>
     <div class="row"><button class="btn alt sm" data-act="title">${bi('Back','뒤로')}</button></div></div>`,'song');
@@ -509,6 +563,8 @@ actions.song=()=>showSong();
 actions.part=d=>{S.part=d.v;save();showSong();};
 actions.mode=d=>{S.mode=d.v;save();showSong();};
 actions.bpm=d=>{S.bpm=+d.v;save();showSong();};
+function musPreview(){const a=ac();if(a)[88,91,93].forEach((m,i)=>playBox(m,a.currentTime+.05+i*.22));}
+actions.musv=d=>{S.music=d.v;save();showSong();musPreview();};
 actions.mic=async()=>{const ok=await askMic();if(!ok)showMicHelp(screenName);else{toast('Mic is on! Strum to test.','마이크가 켜졌어요! 한 번 쳐 보세요.');refreshChips();}};
 actions.tapmode=d=>{S.tap=true;save();(BACK[d.back]||showTitle)();};
 const BACK={title:()=>showTitle(),song:()=>showSong(),cp:()=>showCP(),tuner:()=>showTuner()};
@@ -531,8 +587,8 @@ function showHelp(){
       <b>3. Play the song</b> · 꽃이 벌한테 오면 ↓ 아래로 쳐요. 수업 악보처럼 한 마디에 ↓ ✕ ↓ ✕, 코드는 한 마디에 2개까지 나와요. ✕ 박자는 수업에서 배운 대로 해요.<br>
       <b>Wait mode</b> · 기다림 모드: 맞는 코드를 칠 때까지 꽃이 기다려요. 하트가 줄지 않아요.<br>
       <b>Rhythm mode</b> · 박자 모드: 박자에 맞춰 쳐요. 놓치거나 틀린 코드면 하트 -1, 4번 연속 맞으면 하트 +1. 하트가 없으면 처음부터 다시!</div>
-    <div class="help"><b>Mic tips</b> · 마이크 팁: 조용한 방에서, 아이패드를 우쿨렐레 앞 50cm쯤에 두세요. 노래를 크게 부르면 코드를 헷갈릴 수 있어요. 소리를 잘 못 들으면 <b>설정 → Mic sensitivity</b>, 너무 깐깐하면 <b>Chord check → Easy</b>로 바꿔요.</div>
-    <div class="credit">Chords from the class sheet (no lyrics). Emoji: Twemoji by Twitter/X and contributors, CC-BY 4.0. Fonts: Fredoka, Jua (SIL OFL). Sounds are made in the browser.<br>코드는 수업 악보 기준 (가사는 넣지 않았어요).</div>
+    <div class="help"><b>Mic tips</b> · 마이크 팁: 조용한 방에서, 아이패드를 우쿨렐레 앞 50cm쯤에 두세요. 노래를 크게 부르면 코드를 헷갈릴 수 있어요. 멜로디 음악(오르골)은 게임이 알아서 걸러 들어요. 그래도 헷갈리면 멜로디를 <b>Soft</b>나 <b>Off</b>로 바꿔요. 소리를 잘 못 들으면 <b>설정 → Mic sensitivity</b>, 너무 깐깐하면 <b>Chord check → Easy</b>로 바꿔요.</div>
+    <div class="credit">Chords from the class sheet (no lyrics). Melody: 甜蜜蜜 (tune from an Indonesian folk song, made famous by Teresa Teng), played by a music box made in the browser. Emoji: Twemoji by Twitter/X and contributors, CC-BY 4.0. Fonts: Fredoka, Jua (SIL OFL). Sounds are made in the browser.<br>코드는 수업 악보 기준, 멜로디는 피아노 악보를 보고 옮겼어요 (가사는 넣지 않았어요).</div>
     <div class="row"><button class="btn alt sm" data-act="title" data-focus>${bi('Back','뒤로')}</button></div></div>`,'help');
 }
 actions.help=()=>showHelp();
@@ -542,6 +598,7 @@ function settingsHTML(){
   return `<div class="panel"><div class="h2">Settings<small>설정</small></div>
     <div class="set"><span class="bi">Chord check<small>코드 판정 (Off = 박자만 봐요)</small></span>${seg('check',CHECK,'k')}</div>
     <div class="set"><span class="bi">Mic sensitivity<small>마이크 민감도 (소리를 못 들으면 높게)</small></span>${seg('sens',SENS,'k2')}</div>
+    <div class="set"><span class="bi">Melody music<small>멜로디 음악 (오르골 소리)</small></span>${seg('music',MUSV,'k')}</div>
     <div class="set"><span class="bi">Beat clicks<small>박자 소리 (박자 모드)</small></span>${onoff('click')}</div>
     <div class="set"><span class="bi">Sound effects<small>효과음</small></span>${onoff('sfx')}</div>
     <div class="set"><span class="bi">Input<small>입력</small></span>${micChip()}</div>
@@ -550,7 +607,7 @@ function settingsHTML(){
 }
 function showSettings(){screen(settingsHTML(),'settings');}
 actions.settings=()=>showSettings();
-actions.set=d=>{S[d.k]=d.v;save();showSettings();};
+actions.set=d=>{S[d.k]=d.v;save();showSettings();if(d.k==='music')musPreview();};
 actions.tog=d=>{S[d.k]=d.v==='1';save();showSettings();};
 actions.reset=()=>{S.best={};S.stars={};save();toast('Records cleared','기록을 지웠어요');showSettings();};
 
@@ -595,7 +652,7 @@ function noteName(m){return ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B
 
 /* ---------- chord practice: one chord at a time, in the song's order ---------- */
 const CP={};
-function songChanges(){const seq=[];for(const s of SONG)for(const b of s.bars)for(const c of b)if(seq[seq.length-1]!==c)seq.push(c);return seq;}
+function songChanges(){const seq=[];for(const s of SONG)for(const b of s.bars)for(const c of b)if(c&&seq[seq.length-1]!==c)seq.push(c);return seq;}
 function showCP(pick){
   endGame();
   const ch=songChanges();let list;
@@ -640,16 +697,17 @@ actions.cphear=()=>{const c=CP.list[CP.i];if(c)playBuf(strumBuf(c),null,.9);};
 /* ---------- the song game ---------- */
 let G=null;
 function build(sec){
-  const notes=[],bars=[],flags=[];let beat=0,n=0;
+  const notes=[],bars=[],flags=[],mel=[],xs=[];let beat=0,n=0;
   for(const si of sec){const s=SONG[si];flags.push({t:beat,n:s.n,k:s.k});
-    for(const b of s.bars){bars.push({t:beat,n:++n});b.forEach((ch,h)=>notes.push({t:beat+h*2,ch,st:0,bar:n}));beat+=4;}}
-  return {notes,bars,flags,len:beat};
+    for(const x of s.m.notes)mel.push([beat+x[0],x[1],x[2]]);
+    for(const b of s.bars){bars.push({t:beat,n:++n});b.forEach((ch,i)=>{if(ch)notes.push({t:beat+i,ch,st:0,bar:n});else if(i%2)xs.push(beat+i);});beat+=4;}}
+  return {notes,bars,flags,mel,xs,len:beat};
 }
 function startGame(demo){
   const part=PARTS.find(p=>p.id===S.part)||PARTS[0];const b=build(part.sec);
   const a=ac();
   G=Object.assign(b,{part,demo:!!demo,mode:demo?'demo':S.mode,bpm:S.bpm,spb:60/S.bpm,pos:demo||S.mode==='beat'?-4:-3,t0:0,
-    state:'play',hearts:3,combo:0,maxCombo:0,perfect:0,good:0,miss:0,wrong:0,oops:0,hits:0,unclear:0,sched:-5,curCh:null,nxtCh:null,lastBeat:-99,endT:0,
+    state:'play',mi:0,hearts:3,combo:0,maxCombo:0,perfect:0,good:0,miss:0,wrong:0,oops:0,hits:0,unclear:0,sched:-5,curCh:null,nxtCh:null,lastBeat:-99,endT:0,
     tap:!MIC.on,lastHit:-9});
   if(a)G.t0=a.currentTime-G.pos*G.spb;
   hideUI();$('hud').hidden=false;$('stage').hidden=false;
@@ -672,7 +730,9 @@ function gameOnset(t){
     const n=nextPending();if(!n)return false;
     if(G.tap||S.check==='off'){hit(n,'perfect');return false;}
     return res=>{if(!G||n.st)return;const j=judgeChord(n.ch,res);
-      if(j==='ok')hit(n,'perfect');else if(j==='wrong'){G.oops++;oops(n,res.best);}else heardNote('🤔 Strum again','잘 안 들렸어요. 다시 한 번 쳐요');};
+      /* the last chord still ringing (two strings in unison can wobble) is not a new mistake */
+      if(j!=='ok'&&G.prev&&res&&res.best===G.prev.ch&&t-G.prev.t<1.3)return;
+      if(j==='ok'){G.prev={ch:n.ch,t};hit(n,'perfect');}else if(j==='wrong'){G.oops++;oops(n,res.best);}else heardNote('🤔 Strum again','잘 안 들렸어요. 다시 한 번 쳐요');};
   }
   /* rhythm: nearest note in the window */
   const win=Math.min(.36,G.spb*.9)/G.spb;let best=null;
@@ -742,6 +802,7 @@ function pause(){if(!G||G.state!=='play')return;G.state='pause';G.pausePos=G.pos
   screen(`<div class="panel"><div class="h2">Paused<small>잠깐 멈춤</small></div><div class="row"><button class="btn" data-act="resume" data-focus>${bi('Keep going','계속하기')}</button><button class="btn alt" data-act="again">${bi('Start again','처음부터')}</button><button class="btn alt sm" data-act="song">${bi('Menu','메뉴')}</button></div></div>`,'pause',true);}
 actions.resume=()=>{if(!G)return;hideUI();screenName='game';MIC.handler=t=>gameOnset(t);G.state='play';
   if(G.mode!=='wait'){G.pos=Math.max(-4,G.pausePos-4);G.sched=Math.floor(G.pos)-1;for(const n of G.notes)if(n.t>=G.pos&&n.st!=='hit')n.st=0;countIn();}
+  G.mi=0;while(G.mi<G.mel.length&&G.mel[G.mi][0]<G.pos-.01)G.mi++;
   const a=ac();if(a)G.t0=a.currentTime-G.pos*G.spb;G.lastBeat=-99;};
 $('pauseBtn').addEventListener('click',()=>{ac();pause();});
 $('strumBtn').addEventListener('pointerdown',e=>{e.preventDefault();tapStrum();});
@@ -753,13 +814,16 @@ function gameTick(dt){
     const n=nextPending();const cap=n?n.t:G.len+2;
     G.pos=Math.min(cap,G.pos+dt/G.spb);if(a)G.t0=a.currentTime-G.pos*G.spb;
     G.waiting=n&&G.pos>=n.t-.001;
+    /* melody runs up to the next chord, then waits there with the flower */
+    if(a)melody(Math.min(G.pos+.12/G.spb,cap-1e-6));
     if(!n&&G.pos>=G.len+1)finish();
   }else{
     G.pos=a?(a.currentTime-G.t0)/G.spb:G.pos+dt/G.spb;
     /* schedule clicks / demo strums a little ahead */
     if(a){const ahead=G.pos+.3;while(G.sched+1<=ahead){G.sched++;const b=G.sched,when=G.t0+b*G.spb;
       if(when>=a.currentTime-.01){if(b<0||G.mode==='beat'&&b<G.len)click(((b%4)+4)%4===0,when);
-        if(G.demo){const n=G.notes.find(x=>x.t===b);if(n)playBuf(strumBuf(n.ch),when,.9);}}}}
+        if(G.demo){const n=G.notes.find(x=>x.t===b);if(n)playBuf(strumBuf(n.ch),when,.9);}}}
+      melody(G.pos+.15/G.spb);}
     for(const n of G.notes){if(n.st)continue;
       if(G.demo){if(G.pos>=n.t){n.st='hit';n.ht=performance.now();G.hits++;paintJar();const p=hitPoint();burst(p.x,p.y,CH[n.ch].col,8);const bee=$('bee');bee.classList.remove('zip');void bee.offsetWidth;bee.classList.add('zip');}continue;}
       if(!n.claim&&(G.pos-n.t)*G.spb>Math.min(.36,G.spb*.9)+.05){missNote(n);if(!G||G.state!=='play')return;}}
@@ -770,6 +834,12 @@ function gameTick(dt){
   if(G.pos<0&&G.mode!=='wait'){const b=Math.floor(G.pos);if(b!==G.lastBeat){G.lastBeat=b;c.hidden=false;c.innerHTML=`<span>${b+5}</span>`;}}
   else if(G.mode==='wait'&&G.pos<0){if(G.lastBeat!==-50){G.lastBeat=-50;c.hidden=false;c.innerHTML='<span style="font-size:.4em">Ready?</span>';}}
   else if(!c.hidden)c.hidden=true;
+}
+/* schedule melody notes that start before beat `upto` */
+function melody(upto){
+  const a=AC;if(!a||!G.mel)return;
+  while(G.mi<G.mel.length&&G.mel[G.mi][0]<upto){const x=G.mel[G.mi++];if(x[0]<G.pos-.25)continue;
+    playBox(x[1],G.t0+x[0]*G.spb,x[0]>=G.len-2?1.1:1);}
 }
 function curNote(){if(!G)return null;
   if(G.mode==='wait')return nextPending();
@@ -786,7 +856,7 @@ function paintBeats(){
   if(!G)return;const el=$('beats');const p=Math.max(0,G.pos),bar=Math.floor(p/4),inb=Math.floor(p)%4;
   const nb=G.notes.filter(n=>Math.floor(n.t/4)===bar);
   const key=bar+':'+inb+':'+(G.pos<0);if(el.dataset.k===key)return;el.dataset.k=key;
-  el.innerHTML=[0,1,2,3].map(i=>{const dn=i%2===0,nt=nb.find(n=>n.t%4===i),on=G.pos>=0&&i===inb;
+  el.innerHTML=[0,1,2,3].map(i=>{const nt=nb.find(n=>n.t%4===i),dn=!!nt||i%2===0,on=G.pos>=0&&i===inb;
     return `<div class="bt ${dn?'dn':'x'} ${on?'on':''}" style="${nt?'--bc:'+CH[nt.ch].col:''}"><span class="n">${i+1}</span>${dn?'↓':'✕'}${dn&&nt?`<span class="c" style="${on?'':'color:'+CH[nt.ch].col}">${nt.ch}</span>`:''}</div>`;}).join('');
 }
 /* the meadow path */
@@ -821,7 +891,7 @@ function drawRoad(){
   g.save();g.beginPath();g.arc(hitX,midY,fr*1.22*pulse,0,Math.PI*2);g.fillStyle=waiting?CH[n0.ch].col+'44':'rgba(255,255,255,.6)';g.fill();
   g.setLineDash([10,8]);g.lineWidth=5;g.strokeStyle='#2b2140';g.stroke();g.restore();
   /* ✕ beats */
-  for(const n of G.notes){const x=hitX+(n.t+1-G.pos)*ppb;if(x<-20||x>w+20)continue;
+  for(const xb of G.xs){const x=hitX+(xb-G.pos)*ppb;if(x<-20||x>w+20)continue;
     g.strokeStyle='rgba(43,33,64,.35)';g.lineWidth=4;g.lineCap='round';const s=fr*.22;g.beginPath();g.moveTo(x-s,midY-s);g.lineTo(x+s,midY+s);g.moveTo(x+s,midY-s);g.lineTo(x-s,midY+s);g.stroke();}
   /* flowers */
   const now=performance.now();
@@ -889,7 +959,9 @@ function frame(ts){
   requestAnimationFrame(frame);
 }
 layout();showTitle();requestAnimationFrame(frame);
-window.__uk={get G(){return G;},S,MIC,classify,judgeChord,specVec,TPL,SONG,build,startGame,gameOnset,tapStrum,yin,get screen(){return screenName;},askMic,actions,strumBuf};
+window.__uk={get G(){return G;},S,MIC,MUS,classify,judgeChord,specVec,TPL,SONG,build,startGame,gameOnset,tapStrum,yin,get screen(){return screenName;},askMic,actions,strumBuf,playBox,musMask,
+  /* test hook: feed the melody back into the mic input (gain g, delay d s), like an iPad hearing its own speaker */
+  loop(g,d){const a=ac();if(!a||!MIC.inp)return false;const dl=a.createDelay(1);dl.delayTime.value=d||0;const lg=a.createGain();lg.gain.value=g;musOut().connect(dl);dl.connect(lg);lg.connect(MIC.inp);return true;}};
 }
 </script>
 </body>
